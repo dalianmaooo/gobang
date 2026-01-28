@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>像素风五子棋 - 难度挑战版</title>
+    <style>
+        /* 导入像素字体 Press Start 2P */
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            image-rendering: pixelated;
+        }
+
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background: #0a3a0a;
+            background-image:
+                repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.1) 2px, rgba(0, 0, 0, 0.1) 4px),
+                repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(0, 0, 0, 0.1) 2px, rgba(0, 0, 0, 0.1) 4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: #8b8b8b;
+            border: 4px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #fff,
+                inset -2px -2px 0 #555,
+                4px 4px 0 rgba(0, 0, 0, 0.5);
+            padding: 30px;
+            max-width: 800px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #ffff00;
+            text-shadow: 3px 3px 0 #000;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            letter-spacing: 2px;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 12px;
+            background: #555;
+            border: 3px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #888,
+                inset -2px -2px 0 #222;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .info-label {
+            font-size: 0.5em;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 0.7em;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .difficulty-badge {
+            font-size: 0.6em;
+            font-weight: bold;
+            padding: 8px 15px;
+            background: #ff6600;
+            color: #fff;
+            border: 3px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #ff9944,
+                inset -2px -2px 0 #cc4400;
+        }
+
+        .current-turn {
+            font-size: 0.6em;
+            font-weight: bold;
+            padding: 8px 15px;
+            background: #4a4a4a;
+            color: #ffff00;
+            border: 3px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #777,
+                inset -2px -2px 0 #222;
+        }
+
+        .board-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .board {
+            background: #7a5230;
+            padding: 20px;
+            border: 4px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #a87040,
+                inset -2px -2px 0 #4a3020,
+                4px 4px 0 rgba(0, 0, 0, 0.5);
+            position: relative;
+            transition: background 0.3s ease;
+        }
+
+        .board.theme-pink { background: #ff69b4; }
+        .board.theme-blue { background: #4169e1; }
+        .board.theme-green { background: #32cd32; }
+        .board.theme-yellow { background: #ffd700; }
+        .board.theme-purple { background: #9370db; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(15, 30px);
+            grid-template-rows: repeat(15, 30px);
+            gap: 0;
+            position: relative;
+        }
+
+        .cell {
+            width: 30px;
+            height: 30px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .cell::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #555;
+        }
+
+        .cell::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            background: #555;
+        }
+
+        .cell:hover::before,
+        .cell:hover::after {
+            background: #ffff00;
+        }
+
+        .cell.has-piece {
+            cursor: not-allowed;
+        }
+
+        .cell.has-piece:hover::before,
+        .cell.has-piece:hover::after {
+            background: #555;
+        }
+
+        .piece {
+            width: 24px;
+            height: 24px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 10;
+            border: 2px solid #000;
+            animation: placepiece 0.2s ease-out forwards;
+        }
+
+        @keyframes placepiece {
+            0% { transform: translate(-50%, -50%) scale(0); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .piece.black {
+            background: #222;
+            box-shadow:
+                inset 2px 2px 0 #666,
+                inset -2px -2px 0 #000,
+                2px 2px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .piece.white {
+            background: #ddd;
+            box-shadow:
+                inset 2px 2px 0 #fff,
+                inset -2px -2px 0 #999,
+                2px 2px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .piece.winning {
+            animation: winning 0.4s ease-in-out infinite alternate;
+        }
+
+        @keyframes winning {
+            0% {
+                border-color: #ffff00;
+                box-shadow: 0 0 0 2px #ffff00, 0 0 10px #ffff00, 2px 2px 0 rgba(0, 0, 0, 0.5);
+            }
+            100% {
+                border-color: #ff8800;
+                box-shadow: 0 0 0 2px #ff8800, 0 0 15px #ff8800, 2px 2px 0 rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        .theme-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .theme-btn {
+            width: 50px;
+            height: 50px;
+            border: 3px solid #000;
+            cursor: pointer;
+            transition: all 0.1s;
+            padding: 0;
+            position: relative;
+            box-shadow:
+                inset 2px 2px 0 rgba(255, 255, 255, 0.5),
+                inset -2px -2px 0 rgba(0, 0, 0, 0.5),
+                2px 2px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .theme-btn:hover {
+            transform: translate(1px, 1px);
+            box-shadow:
+                inset 2px 2px 0 rgba(255, 255, 255, 0.5),
+                inset -2px -2px 0 rgba(0, 0, 0, 0.5),
+                1px 1px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .theme-btn.active {
+            border-color: #ffff00;
+            box-shadow:
+                inset 2px 2px 0 rgba(255, 255, 255, 0.5),
+                inset -2px -2px 0 rgba(0, 0, 0, 0.5),
+                0 0 0 2px #ffff00,
+                2px 2px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .theme-btn.classic { background: #7a5230; }
+        .theme-btn.pink { background: #ff69b4; }
+        .theme-btn.blue { background: #4169e1; }
+        .theme-btn.green { background: #32cd32; }
+        .theme-btn.yellow { background: #ffd700; }
+        .theme-btn.purple { background: #9370db; }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 0.6em;
+            font-family: 'Press Start 2P', monospace;
+            border: 3px solid #000;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.1s;
+            box-shadow:
+                inset 2px 2px 0 rgba(255, 255, 255, 0.4),
+                inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+                2px 2px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .restart-btn {
+            background: #4caf50;
+            color: #fff;
+        }
+
+        .restart-btn:hover {
+            background: #5cbf60;
+            transform: translate(1px, 1px);
+        }
+
+        .restart-btn:active {
+            transform: translate(2px, 2px);
+            background: #3c9f40;
+        }
+
+        .message {
+            text-align: center;
+            font-size: 0.7em;
+            font-weight: bold;
+            margin-top: 15px;
+            padding: 15px;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #000;
+            background: #555;
+            color: #fff;
+        }
+
+        .message.winner {
+            background: #ffff00;
+            color: #000;
+            border-color: #ff8800;
+            animation: celebrate 0.3s ease-in-out;
+            box-shadow:
+                inset 2px 2px 0 #ffff88,
+                inset -2px -2px 0 #cc8800,
+                0 0 20px #ffff00;
+        }
+
+        @keyframes celebrate {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            padding: 15px;
+            background: #555;
+            border: 3px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #888,
+                inset -2px -2px 0 #222;
+        }
+
+        .score-item {
+            text-align: center;
+        }
+
+        .score-label {
+            font-size: 0.5em;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+
+        .score-value {
+            font-size: 1em;
+            font-weight: bold;
+            color: #ffff00;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        .ai-dialog-fixed {
+            background: #666;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 3px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #999,
+                inset -2px -2px 0 #333,
+                2px 2px 0 rgba(0, 0, 0, 0.5);
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+        }
+
+        .ai-dialog-content {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .ai-avatar {
+            font-size: 2em;
+            flex-shrink: 0;
+            filter: contrast(1.2) brightness(1.1);
+        }
+
+        .ai-message {
+            flex: 1;
+        }
+
+        .ai-message-text {
+            font-size: 0.5em;
+            line-height: 1.6;
+            color: #fff;
+            font-weight: normal;
+        }
+
+        /* 游戏规则弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.hidden {
+            display: none;
+        }
+
+        .modal {
+            background: #8b8b8b;
+            border: 4px solid #000;
+            box-shadow:
+                inset 2px 2px 0 #fff,
+                inset -2px -2px 0 #555,
+                4px 4px 0 rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal h2 {
+            color: #ffff00;
+            text-shadow: 2px 2px 0 #000;
+            font-size: 1.2em;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .modal h3 {
+            color: #ff8800;
+            text-shadow: 2px 2px 0 #000;
+            font-size: 0.8em;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+
+        .modal p, .modal ul {
+            font-size: 0.5em;
+            line-height: 1.8;
+            color: #fff;
+            margin-bottom: 15px;
+        }
+
+        .modal ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .modal li {
+            margin-bottom: 10px;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .modal li::before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            color: #ffff00;
+        }
+
+        .difficulty-levels {
+            background: #666;
+            border: 3px solid #000;
+            padding: 15px;
+            margin: 15px 0;
+            box-shadow:
+                inset 2px 2px 0 #888,
+                inset -2px -2px 0 #333;
+        }
+
+        .difficulty-item {
+            margin-bottom: 12px;
+            padding: 8px;
+            background: #555;
+            border: 2px solid #000;
+        }
+
+        .difficulty-name {
+            color: #ffff00;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .difficulty-desc {
+            color: #ddd;
+            font-size: 0.9em;
+        }
+
+        .start-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            font-size: 0.8em;
+            background: #4caf50;
+            color: #fff;
+            border: 3px solid #000;
+            cursor: pointer;
+            margin-top: 20px;
+            font-family: 'Press Start 2P', monospace;
+            box-shadow:
+                inset 2px 2px 0 #5cbf60,
+                inset -2px -2px 0 #3c9f40,
+                2px 2px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .start-btn:hover {
+            background: #5cbf60;
+            transform: translate(1px, 1px);
+        }
+
+        .start-btn:active {
+            transform: translate(2px, 2px);
+            background: #3c9f40;
+        }
+
+        @media (max-width: 600px) {
+            .grid {
+                grid-template-columns: repeat(15, 20px);
+                grid-template-rows: repeat(15, 20px);
+            }
+            .cell {
+                width: 20px;
+                height: 20px;
+            }
+            .piece {
+                width: 18px;
+                height: 18px;
+            }
+            h1 {
+                font-size: 1em;
+            }
+            .modal {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 游戏规则弹窗 -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <h2>🎮 像素风五子棋</h2>
+
+            <h3>📜 游戏目标</h3>
+            <p>在15×15的棋盘上，率先将自己的5个棋子连成一线（横、竖、斜）即获胜！</p>
+
+            <h3>🎯 难度升级机制</h3>
+            <ul>
+                <li>每战胜AI一次，难度提升一级</li>
+                <li>失败后难度重置为初始等级</li>
+                <li>平局不影响难度等级</li>
+                <li>难度越高，AI越聪明！</li>
+            </ul>
+
+            <h3>⚡ AI难度等级</h3>
+            <div class="difficulty-levels">
+                <div class="difficulty-item">
+                    <div class="difficulty-name">Lv.1 新手</div>
+                    <div class="difficulty-desc">AI会识别基本棋型，偶尔会犯错</div>
+                </div>
+                <div class="difficulty-item">
+                    <div class="difficulty-name">Lv.2 简单</div>
+                    <div class="difficulty-desc">AI能识别活三和冲四，防守更严密</div>
+                </div>
+                <div class="difficulty-item">
+                    <div class="difficulty-name">Lv.3 普通</div>
+                    <div class="difficulty-desc">AI能识别活四，进攻防守平衡</div>
+                </div>
+                <div class="difficulty-item">
+                    <div class="difficulty-name">Lv.4 困难</div>
+                    <div class="difficulty-desc">AI能识别双三和多重威胁，优先级判断准确</div>
+                </div>
+                <div class="difficulty-item">
+                    <div class="difficulty-name">Lv.5 专家</div>
+                    <div class="difficulty-desc">AI拥有完整棋型库，能前瞻多步，极难战胜</div>
+                </div>
+            </div>
+
+            <h3>🎨 特色功能</h3>
+            <ul>
+                <li>Minecraft像素风格界面</li>
+                <li>AI会与你互动对话</li>
+                <li>支持多种棋盘配色</li>
+                <li>记录战绩统计</li>
+            </ul>
+
+            <button class="start-btn" onclick="startGame()">🚀 开始游戏</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <h1>🎮 像素风五子棋</h1>
+
+        <div class="game-info">
+            <div class="info-item">
+                <span class="info-label">当前步数</span>
+                <span class="info-value" id="moveCount">0</span>
+            </div>
+            <div class="difficulty-badge" id="difficultyBadge">
+                难度: Lv.1
+            </div>
+            <div class="current-turn" id="turnInfo">
+                黑棋回合 ⚫
+            </div>
+            <div class="info-item">
+                <span class="info-label">游戏状态</span>
+                <span class="info-value" id="gameStatus">进行中</span>
+            </div>
+        </div>
+
+        <!-- AI 对话框 -->
+        <div class="ai-dialog-fixed" id="aiDialog">
+            <div class="ai-dialog-content">
+                <div class="ai-avatar">🤖</div>
+                <div class="ai-message">
+                    <div class="ai-message-text" id="aiMessageText">准备好了吗？来一局精彩的五子棋对决吧！</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="board-container">
+            <div class="board">
+                <div class="grid" id="board"></div>
+            </div>
+        </div>
+
+        <div class="theme-selector">
+            <button class="theme-btn classic active" onclick="changeTheme('classic')" title="经典木色"></button>
+            <button class="theme-btn pink" onclick="changeTheme('pink')" title="粉色梦幻"></button>
+            <button class="theme-btn blue" onclick="changeTheme('blue')" title="清新蓝调"></button>
+            <button class="theme-btn green" onclick="changeTheme('green')" title="自然绿意"></button>
+            <button class="theme-btn yellow" onclick="changeTheme('yellow')" title="明亮黄色"></button>
+            <button class="theme-btn purple" onclick="changeTheme('purple')" title="神秘紫色"></button>
+        </div>
+
+        <div class="controls">
+            <button class="restart-btn" onclick="restartGame()">🔄 重新开始</button>
+        </div>
+
+        <div class="message" id="message"></div>
+
+        <div class="score-board">
+            <div class="score-item">
+                <div class="score-label">⚫ 黑棋获胜</div>
+                <div class="score-value" id="blackWins">0</div>
+            </div>
+            <div class="score-item">
+                <div class="score-label">⚪ 白棋获胜</div>
+                <div class="score-value" id="whiteWins">0</div>
+            </div>
+            <div class="score-item">
+                <div class="score-label">🤝 平局</div>
+                <div class="score-value" id="draws">0</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 15;
+        let board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
+        let currentPlayer = 1; // 1 = 黑棋(玩家), 2 = 白棋(AI)
+        let gameOver = false;
+        let moveCount = 0;
+        let scores = { black: 0, white: 0, draw: 0 };
+        let currentTheme = 'classic';
+        let aiMoveType = '';
+        let difficulty = 1; // 当前难度等级 1-5
+
+        // 棋型分数权重（用于评估）
+        const PATTERN_SCORES = {
+            FIVE: 100000,      // 五连
+            LIVE_FOUR: 50000,  // 活四
+            RUSH_FOUR: 10000,  // 冲四
+            LIVE_THREE: 5000,  // 活三
+            SLEEP_THREE: 1000, // 眠三
+            LIVE_TWO: 500,     // 活二
+            SLEEP_TWO: 100,    // 眠二
+            ONE: 10            // 单子
+        };
+
+        // AI对话库
+        const aiDialogues = {
+            opening: [
+                "哎呀，你先手啊！看我怎么应对你的套路～",
+                "中心位置？有点意思，让我思考一下~",
+                "好的，让游戏开始吧！我会认真对待的哦！",
+                "嘿嘿，来啦来啦！让我看看你的棋艺如何！"
+            ],
+            defense: [
+                "哇！差点被你得手了，还好我反应快！",
+                "啊哈！这步必须防守一下，不然就危险啦！",
+                "好险好险！你这招够狠的，我得小心应对！",
+                "emmm...感觉你在酝酿大招，让我挡一下先！",
+                "发现你的企图啦！这里必须防守！"
+            ],
+            attack: [
+                "嘿嘿，看我这步进攻，你能接住吗？",
+                "这一手如何？我也要反击啦！",
+                "轮到我进攻啦！你做好准备了吗？",
+                "来来来，看看我的连珠妙手！"
+            ],
+            winning: [
+                "哈哈哈！不好意思，让我赢了这局！",
+                "耶！我赢啦！要不要再来一局？",
+                "嘻嘻，这次是我运气好～",
+                "太棒了！不过你也下得很不错哦！"
+            ],
+            losing: [
+                "哇，你好厉害啊！我认输！",
+                "服了服了，你的棋艺真高！",
+                "这局算你赢！下次我会更努力的！",
+                "你太强了！我还需要多多学习！"
+            ],
+            levelUp: [
+                "哦！看来你实力不错，我要认真了！",
+                "不愧是你！那我就提升难度了哦~",
+                "棋逢对手！让我升级一下战力！",
+                "好的好的，我会变得更强的！"
+            ],
+            normal: [
+                "嗯，这步应该不错！",
+                "让我走这里试试看~",
+                "好的，下在这个位置！",
+                "我觉得这步挺合理的！"
+            ]
+        };
+
+        // 开始游戏（关闭弹窗）
+        function startGame() {
+            document.getElementById('modalOverlay').classList.add('hidden');
+        }
+
+        // 点击遮罩层关闭弹窗
+        document.getElementById('modalOverlay').addEventListener('click', function(e) {
+            if (e.target === this) {
+                startGame();
+            }
+        });
+
+        // 初始化棋盘
+        function initBoard() {
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    cell.addEventListener('click', handleCellClick);
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        // 处理点击事件
+        function handleCellClick(e) {
+            if (gameOver || currentPlayer !== 1) return;
+
+            const row = parseInt(e.currentTarget.dataset.row);
+            const col = parseInt(e.currentTarget.dataset.col);
+
+            if (board[row][col] !== 0) return;
+
+            placePiece(row, col, 1);
+
+            if (!gameOver) {
+                currentPlayer = 2;
+                updateTurnInfo();
+                setTimeout(aiMove, 500);
+            }
+        }
+
+        // 落子
+        function placePiece(row, col, player) {
+            board[row][col] = player;
+            moveCount++;
+            updateMoveCount();
+
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            cell.classList.add('has-piece');
+
+            const piece = document.createElement('div');
+            piece.className = `piece ${player === 1 ? 'black' : 'white'}`;
+            cell.appendChild(piece);
+
+            checkWin(row, col, player);
+        }
+
+        // 检查胜利
+        function checkWin(row, col, player) {
+            const directions = [
+                [[0, 1], [0, -1]],   // 横
+                [[1, 0], [-1, 0]],   // 竖
+                [[1, 1], [-1, -1]],  // 斜\
+                [[1, -1], [-1, 1]]   // 斜/
+            ];
+
+            for (let dir of directions) {
+                let count = 1;
+                let positions = [[row, col]];
+
+                for (let [dx, dy] of dir) {
+                    let r = row + dx;
+                    let c = col + dy;
+
+                    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+                        count++;
+                        positions.push([r, c]);
+                        r += dx;
+                        c += dy;
+                    }
+                }
+
+                if (count >= 5) {
+                    gameOver = true;
+                    highlightWinningPieces(positions);
+                    showWinner(player);
+                    updateScore(player);
+                    return;
+                }
+            }
+
+            // 检查平局
+            if (moveCount >= BOARD_SIZE * BOARD_SIZE) {
+                gameOver = true;
+                showDraw();
+                updateScore(0);
+            }
+        }
+
+        // 高亮获胜棋子
+        function highlightWinningPieces(positions) {
+            positions.forEach(([row, col]) => {
+                const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+                const piece = cell.querySelector('.piece');
+                if (piece) {
+                    piece.classList.add('winning');
+                }
+            });
+        }
+
+        // ============= 强化AI核心算法 =============
+
+        // 棋型识别：分析某个位置的棋型
+        function analyzePattern(row, col, player) {
+            const directions = [
+                [0, 1],   // 横
+                [1, 0],   // 竖
+                [1, 1],   // 斜\
+                [1, -1]   // 斜/
+            ];
+
+            let maxScore = 0;
+            let patternType = 'ONE';
+
+            for (let [dx, dy] of directions) {
+                const result = analyzeLinePattern(row, col, dx, dy, player);
+                if (result.score > maxScore) {
+                    maxScore = result.score;
+                    patternType = result.type;
+                }
+            }
+
+            return { score: maxScore, type: patternType };
+        }
+
+        // 分析一条线上的棋型
+        function analyzeLinePattern(row, col, dx, dy, player) {
+            let count = 1; // 连续棋子数
+            let blockCount = 0; // 被堵住的端点数
+            let emptyCount = 0; // 空位数
+
+            // 正方向统计
+            let r = row + dx;
+            let c = col + dy;
+            let forwardEmpty = 0;
+
+            while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                if (board[r][c] === player) {
+                    count++;
+                } else if (board[r][c] === 0) {
+                    forwardEmpty++;
+                    if (forwardEmpty === 1 && count < 5) {
+                        // 跳一格继续看
+                        const nr = r + dx;
+                        const nc = c + dy;
+                        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) {
+                            r = nr;
+                            c = nc;
+                            continue;
+                        }
+                    }
+                    break;
+                } else {
+                    blockCount++;
+                    break;
+                }
+                r += dx;
+                c += dy;
+            }
+            if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) blockCount++;
+
+            // 反方向统计
+            r = row - dx;
+            c = col - dy;
+            let backwardEmpty = 0;
+
+            while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                if (board[r][c] === player) {
+                    count++;
+                } else if (board[r][c] === 0) {
+                    backwardEmpty++;
+                    if (backwardEmpty === 1 && count < 5) {
+                        const nr = r - dx;
+                        const nc = c - dy;
+                        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) {
+                            r = nr;
+                            c = nc;
+                            continue;
+                        }
+                    }
+                    break;
+                } else {
+                    blockCount++;
+                    break;
+                }
+                r -= dx;
+                c -= dy;
+            }
+            if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) blockCount++;
+
+            emptyCount = forwardEmpty + backwardEmpty;
+
+            // 根据count和blockCount判断棋型
+            return evaluatePattern(count, blockCount, emptyCount);
+        }
+
+        // 评估棋型得分
+        function evaluatePattern(count, blockCount, emptyCount) {
+            // 五连
+            if (count >= 5) {
+                return { score: PATTERN_SCORES.FIVE, type: 'FIVE' };
+            }
+
+            // 活四：四个子两端都空
+            if (count === 4) {
+                if (blockCount === 0) {
+                    return { score: PATTERN_SCORES.LIVE_FOUR, type: 'LIVE_FOUR' };
+                } else if (blockCount === 1) {
+                    return { score: PATTERN_SCORES.RUSH_FOUR, type: 'RUSH_FOUR' };
+                }
+            }
+
+            // 活三：三个子两端都空
+            if (count === 3) {
+                if (blockCount === 0 && emptyCount >= 2) {
+                    return { score: PATTERN_SCORES.LIVE_THREE, type: 'LIVE_THREE' };
+                } else if (blockCount === 1) {
+                    return { score: PATTERN_SCORES.SLEEP_THREE, type: 'SLEEP_THREE' };
+                }
+            }
+
+            // 活二
+            if (count === 2) {
+                if (blockCount === 0 && emptyCount >= 2) {
+                    return { score: PATTERN_SCORES.LIVE_TWO, type: 'LIVE_TWO' };
+                } else if (blockCount === 1) {
+                    return { score: PATTERN_SCORES.SLEEP_TWO, type: 'SLEEP_TWO' };
+                }
+            }
+
+            return { score: PATTERN_SCORES.ONE, type: 'ONE' };
+        }
+
+        // 评估整个棋盘位置的价值
+        function evaluatePosition(row, col, player) {
+            // 模拟落子
+            board[row][col] = player;
+
+            // 计算我方得分
+            const myPattern = analyzePattern(row, col, player);
+            let myScore = myPattern.score;
+
+            // 计算对方得分（防守价值）
+            const opponentPattern = analyzePattern(row, col, 3 - player);
+            let opponentScore = opponentPattern.score * 1.1; // 防守稍微加权
+
+            // 撤销落子
+            board[row][col] = 0;
+
+            return {
+                myScore,
+                opponentScore,
+                myPattern: myPattern.type,
+                opponentPattern: opponentPattern.type,
+                totalScore: myScore + opponentScore
+            };
+        }
+
+        // AI 移动（增强版）
+        function aiMove() {
+            if (gameOver) return;
+
+            const move = findBestMoveAdvanced();
+            if (move) {
+                placePiece(move.row, move.col, 2);
+
+                // 显示AI对话
+                if (!gameOver) {
+                    setTimeout(() => {
+                        showAiDialog(aiMoveType);
+                    }, 300);
+                }
+
+                if (!gameOver) {
+                    currentPlayer = 1;
+                    updateTurnInfo();
+                }
+            }
+        }
+
+        // 查找最佳移动（强化版）
+        function findBestMoveAdvanced() {
+            // 第一步：检查能否直接获胜
+            const winMove = findWinningMove(2);
+            if (winMove) {
+                aiMoveType = 'winning';
+                return winMove;
+            }
+
+            // 第二步：检查对方能否获胜（必须防守）
+            const blockWinMove = findWinningMove(1);
+            if (blockWinMove) {
+                aiMoveType = 'defense';
+                return blockWinMove;
+            }
+
+            // 第三步：评估所有可能位置
+            const candidates = [];
+
+            // 只考虑已有棋子周围的位置（减少计算量）
+            const consideredPositions = new Set();
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (board[row][col] !== 0) {
+                        // 添加周围2格内的空位
+                        for (let dr = -2; dr <= 2; dr++) {
+                            for (let dc = -2; dc <= 2; dc++) {
+                                const nr = row + dr;
+                                const nc = col + dc;
+                                if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === 0) {
+                                    consideredPositions.add(`${nr},${nc}`);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 如果是开局，考虑中心区域
+            if (moveCount <= 2) {
+                const center = Math.floor(BOARD_SIZE / 2);
+                for (let dr = -2; dr <= 2; dr++) {
+                    for (let dc = -2; dc <= 2; dc++) {
+                        consideredPositions.add(`${center + dr},${center + dc}`);
+                    }
+                }
+            }
+
+            // 评估每个位置
+            for (const pos of consideredPositions) {
+                const [row, col] = pos.split(',').map(Number);
+                if (board[row][col] === 0) {
+                    const evaluation = evaluatePosition(row, col, 2);
+
+                    // 根据难度调整策略
+                    let finalScore = evaluation.totalScore;
+
+                    // 难度1：新手（基础识别，偶尔随机）
+                    if (difficulty === 1) {
+                        if (Math.random() < 0.15) {
+                            finalScore *= Math.random() * 0.5; // 15%概率走差棋
+                        }
+                    }
+
+                    // 难度2：简单（识别活三冲四）
+                    if (difficulty >= 2) {
+                        if (evaluation.myPattern === 'LIVE_THREE') finalScore *= 1.2;
+                        if (evaluation.myPattern === 'RUSH_FOUR') finalScore *= 1.5;
+                    }
+
+                    // 难度3：普通（识别活四，平衡进攻防守）
+                    if (difficulty >= 3) {
+                        if (evaluation.myPattern === 'LIVE_FOUR') finalScore *= 2;
+                        if (evaluation.opponentPattern === 'LIVE_THREE') finalScore *= 1.3;
+                    }
+
+                    // 难度4：困难（识别双三，优先级精确）
+                    if (difficulty >= 4) {
+                        // 自己冲四优先于对方活三
+                        if (evaluation.myPattern === 'RUSH_FOUR' && evaluation.opponentPattern === 'LIVE_THREE') {
+                            finalScore = evaluation.myScore * 1.5;
+                        }
+                        // 对方活四必须防
+                        if (evaluation.opponentPattern === 'LIVE_FOUR') {
+                            finalScore = evaluation.opponentScore * 2;
+                        }
+                    }
+
+                    // 难度5：专家（完整分析，前瞻计算）
+                    if (difficulty >= 5) {
+                        // 考虑位置的战略价值（中心更有价值）
+                        const centerDist = Math.abs(row - 7) + Math.abs(col - 7);
+                        finalScore += (14 - centerDist) * 10;
+
+                        // 双重威胁判断
+                        if (evaluation.myPattern === 'LIVE_THREE' && evaluation.myScore > 4000) {
+                            finalScore *= 1.5;
+                        }
+                    }
+
+                    candidates.push({
+                        row,
+                        col,
+                        score: finalScore,
+                        myPattern: evaluation.myPattern,
+                        opponentPattern: evaluation.opponentPattern
+                    });
+                }
+            }
+
+            // 排序并选择最佳位置
+            if (candidates.length > 0) {
+                candidates.sort((a, b) => b.score - a.score);
+                const bestMove = candidates[0];
+
+                // 设置AI对话类型
+                if (bestMove.myPattern === 'LIVE_FOUR' || bestMove.myPattern === 'RUSH_FOUR') {
+                    aiMoveType = 'attack';
+                } else if (bestMove.opponentPattern === 'LIVE_THREE' || bestMove.opponentPattern === 'RUSH_FOUR') {
+                    aiMoveType = 'defense';
+                } else if (moveCount <= 2) {
+                    aiMoveType = 'opening';
+                } else {
+                    aiMoveType = 'normal';
+                }
+
+                return bestMove;
+            }
+
+            // 兜底：随机走一步
+            return findRandomMove();
+        }
+
+        // 查找能直接获胜的位置
+        function findWinningMove(player) {
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (board[row][col] === 0) {
+                        board[row][col] = player;
+                        if (checkWouldWin(row, col, player)) {
+                            board[row][col] = 0;
+                            return { row, col };
+                        }
+                        board[row][col] = 0;
+                    }
+                }
+            }
+            return null;
+        }
+
+        // 检查某位置是否能获胜
+        function checkWouldWin(row, col, player) {
+            const directions = [
+                [[0, 1], [0, -1]],
+                [[1, 0], [-1, 0]],
+                [[1, 1], [-1, -1]],
+                [[1, -1], [-1, 1]]
+            ];
+
+            for (let dir of directions) {
+                let count = 1;
+
+                for (let [dx, dy] of dir) {
+                    let r = row + dx;
+                    let c = col + dy;
+
+                    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+                        count++;
+                        r += dx;
+                        c += dy;
+                    }
+                }
+
+                if (count >= 5) return true;
+            }
+            return false;
+        }
+
+        // 查找随机可用位置
+        function findRandomMove() {
+            const available = [];
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (board[row][col] === 0) {
+                        available.push({ row, col });
+                    }
+                }
+            }
+
+            if (available.length > 0) {
+                return available[Math.floor(Math.random() * available.length)];
+            }
+            return null;
+        }
+
+        // 显示胜者
+        function showWinner(player) {
+            const message = document.getElementById('message');
+            const gameStatus = document.getElementById('gameStatus');
+
+            if (player === 1) {
+                message.textContent = '🎉 恭喜！黑棋获胜！';
+                gameStatus.textContent = '黑棋胜';
+
+                // 玩家获胜，难度提升
+                if (difficulty < 5) {
+                    difficulty++;
+                    updateDifficultyDisplay();
+                    setTimeout(() => {
+                        showAiDialog('levelUp');
+                    }, 1000);
+                }
+
+                setTimeout(() => {
+                    showAiDialog('losing');
+                }, 500);
+            } else {
+                message.textContent = '😅 白棋获胜！再接再厉！';
+                gameStatus.textContent = '白棋胜';
+
+                // 玩家失败，难度重置
+                difficulty = 1;
+                updateDifficultyDisplay();
+
+                setTimeout(() => {
+                    showAiDialog('winning');
+                }, 500);
+            }
+
+            message.className = 'message winner';
+        }
+
+        // 显示平局
+        function showDraw() {
+            const message = document.getElementById('message');
+            const gameStatus = document.getElementById('gameStatus');
+            message.textContent = '🤝 平局！棋逢对手！';
+            gameStatus.textContent = '平局';
+            message.className = 'message winner';
+            // 平局不影响难度
+        }
+
+        // 更新难度显示
+        function updateDifficultyDisplay() {
+            const difficultyNames = ['', '新手', '简单', '普通', '困难', '专家'];
+            const badge = document.getElementById('difficultyBadge');
+            badge.textContent = `难度: Lv.${difficulty} ${difficultyNames[difficulty]}`;
+
+            // 根据难度改变颜色
+            const colors = ['', '#4caf50', '#2196f3', '#ff9800', '#f44336', '#9c27b0'];
+            badge.style.background = colors[difficulty];
+        }
+
+        // 更新回合信息
+        function updateTurnInfo() {
+            const turnInfo = document.getElementById('turnInfo');
+            if (currentPlayer === 1) {
+                turnInfo.textContent = '黑棋回合 ⚫';
+            } else {
+                turnInfo.textContent = '白棋回合 ⚪';
+            }
+        }
+
+        // 更新步数
+        function updateMoveCount() {
+            document.getElementById('moveCount').textContent = moveCount;
+        }
+
+        // 更新分数
+        function updateScore(winner) {
+            if (winner === 1) {
+                scores.black++;
+                document.getElementById('blackWins').textContent = scores.black;
+            } else if (winner === 2) {
+                scores.white++;
+                document.getElementById('whiteWins').textContent = scores.white;
+            } else {
+                scores.draw++;
+                document.getElementById('draws').textContent = scores.draw;
+            }
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
+            currentPlayer = 1;
+            gameOver = false;
+            moveCount = 0;
+
+            document.getElementById('message').textContent = '';
+            document.getElementById('message').className = 'message';
+            document.getElementById('gameStatus').textContent = '进行中';
+            updateMoveCount();
+            updateTurnInfo();
+            initBoard();
+
+            // 重置AI对话框
+            document.getElementById('aiMessageText').textContent = '准备好了吗？来一局精彩的五子棋对决吧！';
+        }
+
+        // 显示AI对话
+        function showAiDialog(type) {
+            const dialogues = aiDialogues[type] || aiDialogues.normal;
+            const message = dialogues[Math.floor(Math.random() * dialogues.length)];
+
+            const aiMessageElement = document.getElementById('aiMessageText');
+            aiMessageElement.textContent = message;
+
+            // 添加淡入动画效果
+            aiMessageElement.style.opacity = '0';
+            setTimeout(() => {
+                aiMessageElement.style.transition = 'opacity 0.5s ease-in';
+                aiMessageElement.style.opacity = '1';
+            }, 50);
+        }
+
+        // 切换棋盘主题
+        function changeTheme(theme) {
+            currentTheme = theme;
+            const board = document.querySelector('.board');
+
+            // 移除所有主题类
+            board.className = 'board';
+
+            // 添加新主题类
+            if (theme !== 'classic') {
+                board.classList.add('theme-' + theme);
+            }
+
+            // 更新按钮状态
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector('.theme-btn.' + theme).classList.add('active');
+        }
+
+        // 初始化游戏
+        initBoard();
+        updateDifficultyDisplay();
+    </script>
+</body>
+</html>
